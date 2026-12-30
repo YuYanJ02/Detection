@@ -1,0 +1,218 @@
+<!doctype html>
+<html data-browser lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>多潜在目标观测分析 · 地月空间</title>
+  <link rel="stylesheet" href="webapp/static/workbench.css">
+  <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script defer src="webapp/static/orbit-view.js?v=3"></script>
+  <script defer src="webapp/static/workbench.js"></script>
+</head>
+<body>
+
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M12 15V3M7 8l5-5 5 5"/></symbol>
+  <symbol id="i-sample" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8Z" fill="currentColor"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v17h18M6 15l5-6 4 3 6-8"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</defs></svg>
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" width="42" height="42" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <rect width="44" height="44" rx="13" fill="#295eed"/><circle cx="22" cy="22" r="10.5" fill="#eff7ff"/>
+      <ellipse cx="22" cy="22" rx="19" ry="6.6" transform="rotate(-34 22 22)" stroke="#295eed" stroke-width="3"/>
+      <ellipse cx="22" cy="22" rx="19" ry="6.6" transform="rotate(-34 22 22)" stroke="#9ce4ff" stroke-width="1.65"/><circle cx="36" cy="10" r="2.5" fill="white"/>
+    </svg>
+    <div><h1>多潜在目标观测分析</h1><span>空间光学探测 · CF-IPSA</span></div>
+  </div>
+  <div class="top-actions">
+    <button class="icon-button" type="button" id="theme" title="切换深浅色" aria-label="切换深浅色"><svg class="icon" aria-hidden="true"><use href="#i-theme"/></svg></button>
+    <button id="btn-help" class="btn quiet" type="button" aria-label="输入格式说明" title="输入格式说明"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>输入格式说明</span></button>
+    <button id="btn-sample" class="btn secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sample"/></svg>运行 1 h 示例</button>
+  </div>
+</header>
+<main class="layout">
+  <aside class="sidebar">
+    <section class="panel input-panel">
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg>任务配置</h2>
+      <button type="button" class="btn quiet small" id="btn-reset"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>重置</button></div>
+      <form id="job-form" enctype="multipart/form-data">
+        <input type="hidden" name="theme" value="dark">
+        
+        <div class="upload-item">
+          <label class="upload-label" for="observer-csv">观测轨道<span>CSV</span></label>
+          <label class="file-drop" id="drop-observer">
+            <input type="file" id="observer-csv" name="observer_csv" accept=".csv,text/csv" required>
+            <span class="upload-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></span>
+            <span class="file-text"><strong class="file-name">选择文件或拖入此处</strong>
+            <span class="file-meta" data-empty="UTC 时间与卫星状态">UTC 时间与卫星状态</span></span>
+          </label>
+        </div>
+        
+        <div class="upload-item">
+          <label class="upload-label" for="target-csv">目标轨道序列<span>CSV</span></label>
+          <label class="file-drop" id="drop-target">
+            <input type="file" id="target-csv" name="target_csv" accept=".csv,text/csv" required>
+            <span class="upload-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></span>
+            <span class="file-text"><strong class="file-name">选择文件或拖入此处</strong>
+            <span class="file-meta" data-empty="每行一个目标初始状态">每行一个目标初始状态</span></span>
+          </label>
+        </div>
+        
+        
+        <p class="runtime-note">文件仅在此浏览器内计算。首次运行需联网加载科学计算库。<br>
+          <a href="webapp/synthetic_observer.csv" download>观测示例</a> · <a href="webapp/synthetic_targets.csv" download>目标示例</a> · <a href="https://github.com/YuYanJ02/Detection#readme" target="_blank" rel="noopener">使用说明</a>
+        </p>
+        
+        <div class="settings">
+        <details class="v2-fold">
+            <summary><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>卫星光度参数</summary>
+            <div class="grid-3">
+              <label class="field"><span>有效反射面积</span><input name="arhou" type="number" step="any" value="0.7853981633974483"></label>
+              <label class="field"><span>镜面反射系数</span><input name="aspec" type="number" step="any" value="0.2"></label>
+              <label class="field"><span>漫反射系数</span><input name="adiff" type="number" step="any" value="0.8"></label>
+            </div>
+          </details>
+
+          <details class="v2-fold">
+            <summary><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>相机参数</summary>
+            <div class="grid-2">
+              <label class="field"><span>口径 D (m)</span><input name="aperture_m" type="number" min="0.001" max="100" step="any" value="0.166"></label>
+              <label class="field"><span>F 数</span><input name="f_number" type="number" min="0.1" max="100" step="any" value="4.518"></label>
+              <label class="field"><span>像元角 (″/px)</span><input name="pixel_scale_arcsec" type="number" min="0.001" max="1000" step="any" value="2.7502"></label>
+              <label class="field"><span>PSF FWHM (″)</span><input name="psf_fwhm_arcsec" type="number" min="0.01" max="1000" step="any" value="5.5"></label>
+              <label class="field"><span>抖动 (″)</span><input name="jitter_arcsec" type="number" min="0" max="1000" step="any" value="0.2"></label>
+              <label class="field"><span>读出噪声 (e⁻)</span><input name="read_noise_e" type="number" min="0" max="10000" step="any" value="4.1"></label>
+              <label class="field"><span>暗电流 (e⁻/s/px)</span><input name="dark_current_e" type="number" min="0" max="10000" step="any" value="0.03"></label>
+              <label class="field"><span>量子效率 QE</span><input name="quantum_efficiency" type="number" min="0.01" max="1" step="any" value="0.71"></label>
+              <label class="field"><span>光学透过率</span><input name="throughput" type="number" min="0.01" max="1" step="any" value="0.70"></label>
+            </div>
+          </details>
+
+          <details class="v2-fold advanced">
+            <summary><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg>扫描与规避设置</summary>
+            <div class="grid-2">
+              <label class="field"><span>扫描步长 (s)</span><input name="epoch_step" type="number" value="60" min="1" max="3600" step="1"></label>
+              <label class="field"><span>拟合窗口 (s)</span><input name="window_s" type="number" value="300" min="10" max="3600" step="10"></label>
+              <label class="field"><span>FOV 半角 (°)</span><input name="fov_deg" type="number" step="any" placeholder="默认 2.3346"></label>
+              <label class="field"><span>位置拟合阶数</span><select name="position_degree"><option value="2">2</option><option value="3">3</option></select></label>
+              <label class="field"><span>最大帧数（可选）</span><input name="max_frames" type="number" min="1" max="100000" step="1" placeholder="不限"></label>
+              <label class="field"><span>太阳规避角 (°)</span><input name="sun_avoid_deg" type="number" min="0" max="180" step="any" value="0"></label>
+              <label class="field"><span>地球规避角 (°)</span><input name="earth_avoid_deg" type="number" min="0" max="180" step="any" value="0"></label>
+              <label class="field"><span>月球规避角 (°)</span><input name="moon_avoid_deg" type="number" min="0" max="180" step="any" value="0"></label>
+            </div>
+          </details>
+        </div>
+        <div id="form-error" class="error hidden" role="alert"></div>
+        <button type="submit" class="btn primary" id="btn-run"><svg class="icon" aria-hidden="true"><use href="#i-run"/></svg><span>开始计算</span></button>
+      </form>
+    </section>
+    <section class="panel hidden" id="progress-panel" aria-live="polite">
+      <div class="panel-head"><h2>计算进度</h2><span id="job-status-badge" class="badge">未开始</span></div>
+      <div class="progress"><div id="progress-bar"></div></div><div id="progress-text"></div>
+      <details><summary>任务详情</summary><div id="job-meta"></div><div id="background-source" class="hidden"></div></details>
+    </section>
+    <section class="panel targets-panel">
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>候选目标</h2><span id="target-count" class="badge">0</span></div>
+      <div id="target-list"></div>
+    </section>
+  </aside>
+  <div class="content">
+    <section class="orbit-panel" id="orbit-panel">
+      <div class="scene-head">
+        <div class="scene-title"><h2>三维轨道</h2><span>地心 J2000</span><span id="preview-label" class="hidden">24 h 模拟预览</span></div>
+        <div class="scene-tools">
+          <div class="switch"><button id="scene-button" aria-pressed="true">轨道</button><button id="axes-button" aria-pressed="false">坐标轴</button></div>
+          <button class="icon-button" id="reset-view" aria-label="重置视角" title="重置视角"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
+          <button class="icon-button" id="expand" aria-label="放大轨道视图" title="放大轨道视图"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+        </div>
+      </div>
+      <canvas id="scene" aria-label="轨道视图，拖动旋转，滚轮缩放"></canvas>
+      <div id="orbit-3d" class="hidden"></div>
+      <div class="scene-footer"><div class="orbit-note"><span>观测卫星</span><span>当前目标</span><span>其他目标</span></div><span id="view-hint">拖动旋转 · 滚轮缩放</span></div>
+    </section>
+    <section class="target-nav panel">
+      <div class="current"><span id="figure-caption">等待目标</span><span id="carousel-index">0 / 0</span></div>
+      <div class="carousel-controls">
+        <button id="btn-prev" class="icon-button" aria-label="上一个目标"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button id="btn-play" class="btn small">暂停轮播</button>
+        <button id="btn-next" class="icon-button" aria-label="下一个目标"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <select id="play-speed" aria-label="轮播间隔"><option value="2000" >2 s</option><option value="4000" selected>4 s</option><option value="6000" >6 s</option><option value="8000" >8 s</option></select>
+      </div>
+      <a id="scan-csv-link" class="hidden link" href="#" download><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>逐历元 CSV</a>
+    </section>
+    <section class="panels-row">
+      <section class="panel figure-panel">
+        <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>星等随时间变化</h2><a class="link hidden" id="figure-link" target="_blank" rel="noopener">查看原图 ↗</a></div>
+        <div id="figure-legend" class="rolling-legend"></div>
+        <div class="figure-wrap">
+          <div id="magnitude-chart" class="hidden"></div>
+          <img id="evo-img" alt="星等随观测起始历元的变化" class="hidden">
+          <div id="figure-placeholder" class="placeholder">等待目标数据</div>
+          <div id="figure-loading" class="placeholder hidden">正在读取星等数据…</div>
+        </div>
+      </section>
+      <section class="panel summary-panel">
+        <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-rows"/></svg>观测摘要</h2><span id="summary-name" class="badge">—</span></div>
+        <div id="summary-content"></div>
+      </section>
+    </section>
+    <section class="rolling-charts">
+      
+      <div class="panel rolling-chart-card">
+        <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>单帧曝光时间 <small>/ s</small></h2></div>
+        <div id="exposure-legend" class="rolling-legend"></div>
+        <div id="exposure-chart" class="rolling-chart"><div class="placeholder">等待计算结果</div></div>
+      </div>
+      
+      <div class="panel rolling-chart-card">
+        <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>可叠帧数 <small>/ 帧</small></h2></div>
+        <div id="frame-legend" class="rolling-legend"></div>
+        <div id="frame-chart" class="rolling-chart"><div class="placeholder">等待计算结果</div></div>
+      </div>
+      
+    </section>
+    <p class="data-note" id="data-note"></p>
+  </div>
+</main>
+<dialog id="help-modal" aria-labelledby="help-title">
+    <div class="modal-card">
+      <div class="modal-head"><h3 id="help-title">输入文件与计算说明</h3><button id="help-close" aria-label="关闭说明" class="modal-close" type="button">×</button></div>
+      <div class="modal-body">
+        <p>坐标系为地心 J2000，位置单位 km，速度单位 km/s。目标状态的参考历元与观测起始时间一致。</p><h4>1. 观测轨道 CSV</h4>
+        <p>第一行表头，至少包含 UTC 时间列和观测卫星状态：</p>
+        <pre>utc, observer_x, observer_y, observer_z, observer_vx, observer_vy, observer_vz
+2029-05-14T00:00:00Z, ...
+2029-05-14T00:00:10Z, ...</pre>
+        <p>UTC 列名支持 <code>utc</code>、<code>UTCG</code>、<code>datetime</code>、<code>time_utc</code>、<code>JD</code> 等；时间字符串支持 ISO 8601 或 STK UTCG 格式（如 <code>14 May 2029 00:00:00.000</code>）。状态列也可直接命名 <code>x, y, z, vx, vy, vz</code>。若 CSV 同时带有 <code>sun_x/y/z</code>、<code>moon_x/y/z</code> 列会优先使用，否则自动用 Astropy 内置星历计算。</p>
+        <h4>2. 目标轨道序列 CSV</h4>
+        <p>只包含状态即可，<strong>每行一个候选目标的初始状态</strong>（与观测 CSV 首时刻同一历元），不需要时间列：</p>
+        <pre>name, x, y, z, vx, vy, vz
+Target A, 42164.17, 0.0, 0.0, 0.0, 3.07466, 0.0
+Target B, -182.28, 42164.19, 0.88, -3.07463, -0.0132, 0.0</pre>
+        <p>有/无表头均可；表头也可用 <code>target_x, target_y, ...</code>。每个目标从观测起始时刻开始，向前高精度预报与观测时间段相同的时长。</p>
+        <h4>3. 计算模型</h4>
+        <ul>
+          <li>轨道预报：DOP853 (<code>rtol=atol=1e-12</code>)，地球中心引力 + J2/J3/J4 + 太阳/月球第三体点质量 + 球面太阳光压（Cr·A/m = 0.04 m²/kg）。</li>
+          <li>目标视星等：<code>m_app = -26.74 - 2.5 log10(有效反射面积·(镜面反射系数/(4π)+漫反射系数·pdiff)/d_m²)</code>。</li>
+          <li>逐历元扫描：局部拟合 ω/α、固定惯性指向可见窗口、优化曝光与帧数，按论文式(27) 计算多帧积累极限星等（SNR 阈值 7.68）。</li>
+          <li>天体规避角：可选设置太阳、地球、月球规避角，要求该历元整个可见窗口内“天体-观测者-目标”夹角始终大于阈值；曲线保持完整无约束结果，违规区间在 m_lim 与滚动图上以对应天体颜色的虚线和半透明填充叠加显示。</li>
+          <li>背景噪声：按视线黄道坐标（黄纬 β、日月黄经差 λ'）对 <a href="https://etc.stsci.edu/etcstatic/users_guide/1_ref_9_background.html" target="_blank" rel="noopener">STScI ETC / Leinert et al. (1998) 黄道光 V 波段表面亮度表</a>双线性插值，换算为每像元电子率并叠加暗电流（0.03 e-/s/px）；读出噪声 4.1 e-。</li>
+          <li>每个候选目标生成一张“目标视星等 + 极限星等随观测时间演化”合并图，页面自动轮播并同步高亮 3D 轨道。</li>
+        </ul>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

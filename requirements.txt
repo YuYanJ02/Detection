@@ -1,0 +1,7 @@
+Flask>=3.0,<4
+numpy>=1.26,<3
+scipy>=1.13,<2
+pandas>=2.2,<3
+astropy>=6.1,<8
+matplotlib>=3.9,<4
+plotly==5.24.1
