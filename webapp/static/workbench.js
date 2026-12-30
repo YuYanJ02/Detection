@@ -223,7 +223,7 @@
     }
     update({});
     try {
-      worker = new Worker("analysis-worker.js");
+      worker = new Worker("analysis-worker.js?v=" + document.documentElement.dataset.browser);
       worker.onmessage = e => update(e.data);
       worker.onerror = e => update({status:"error", error:e.message || "计算环境启动失败，请检查网络或改用本机版。"});
       worker.postMessage({sample, form:Object.fromEntries(form)});
@@ -347,13 +347,14 @@
   function renderTargetList(data) {
     const targets = (data && data.targets) ? data.targets : [];
     const sig = JSON.stringify(targets.map((t) => [t.index, t.status, t.name, t.summary ? [t.summary.app_mag_min, t.summary.m_lim_max] : null])) + "|" + state.selectedId;
-    if (sig === state.lastListSignature) return;
-    state.lastListSignature = sig;
+    const listKey = sig + "|" + data.status;
+    if (listKey === state.lastListSignature) return;
+    state.lastListSignature = listKey;
     const el = $("target-list");
     $("target-count").textContent = targets.length ? `${targets.length} / ${data.n_targets_total || "?"}` : `0 / ${data.n_targets_total || "?"}`;
     if (!targets.length) {
       el.innerHTML = data && data.status === "running"
-        ? '<div class="empty-state">计算中，首个候选目标完成后会显示在这里…</div>'
+        ? '<div class="empty-state">正在计算，完成后会显示在这里…</div>'
         : '<div class="empty-state">暂无候选目标</div>';
       return;
     }
