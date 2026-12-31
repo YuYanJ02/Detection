@@ -26,7 +26,7 @@
     const token = generation;
     try {
       if (!preview) {
-        const res = await fetch(browserMode ? "webapp/static/synthetic-preview.json" : "/static/synthetic-preview.json");
+        const res = await fetch(browserMode ? "webapp/static/synthetic-preview.json?v=4" : "/static/synthetic-preview.json?v=4");
         if (!res.ok) throw Error("预览不可用");
         preview = await res.json();
       }
@@ -118,6 +118,7 @@
     $("data-note").textContent = "";
     $("figure-link").classList.add("hidden");
     $("magnitude-chart").classList.add("hidden");
+    $("orbit-frame").disabled = true;
     scene.update(null,null);
     stopPolling();
     if (state.playTimer) { clearTimeout(state.playTimer); state.playTimer = null; }
@@ -817,7 +818,7 @@
         </div>
       </div>
       <details class="state-details" ${expanded ? "open" : ""}>
-        <summary>初始状态与观测窗口</summary>
+        <summary>初始状态（地心 J2000）与观测窗口</summary>
         <div>初始位置 (km)<br><b>${fmtVec(target.initial_pos, 3)}</b></div>
         <div>初始速度 (km/s)<br><b>${fmtVec(target.initial_vel, 6)}</b></div>
         <div>最深历元可见时长 <b>${fmt(d.t_exit_s, 2)} s</b></div>
@@ -850,11 +851,19 @@
 
   function render3DIfNeeded(data) {
     if (!data || !data.observer || !data.observer.orbit) return;
+    const selector = $("orbit-frame");
+    selector.disabled = !data.observer.mcemr;
+    if (data.observer.frame_error) {
+      selector.value = "J2000";
+      selector.title = data.observer.frame_error;
+    } else selector.title = "切换轨道坐标系（仅改变三维显示）";
+    if (selector.value === "MCEMR" && selector.disabled) return;
+    data = orbitSceneData(data, selector.value);
     scene.update(data,state.selectedId);
     if (!axesMode) return;
     const targets = (data.targets || []).filter((t) => t.status === "done" && t.orbit);
     const sig = JSON.stringify([
-      data.observer.utc_start, data.observer.n_samples,
+      data.frame, data.observer.utc_start, data.observer.n_samples,
       targets.map((t) => [t.index, t.name, t.orbit && t.orbit.x ? t.orbit.x.length : 0]),
       state.selectedId
     ]);
@@ -869,7 +878,7 @@
 
     const earth = earthMesh();
     const traces = [];
-    const sunDirRaw = data.observer && data.observer.sun_dir;
+    const sunDirRaw = data.observer.earth_sun_dir || data.observer.sun_dir;
     let sunDir = null;
     if (Array.isArray(sunDirRaw) && sunDirRaw.length === 3) {
       const sd = sunDirRaw.map(Number);
@@ -901,7 +910,23 @@
       lighting: { ambient: 1.0, diffuse: 0.0, specular: 0.0, fresnel: 0.0, roughness: 1.0 },
       name: "地球", showlegend: false,
     };
-    traces.push(earthTrace);
+    if (data.frame === "MCEMR") {
+      const ex = data.observer.earth_x;
+      const scaled = rows => rows.map(row => row.map(value => value * 1737.4 / ER));
+      const light = data.observer.sun_dir;
+      const lunarShade = earth.x.map((row,i) => row.map((x,j) =>
+        (x*light[0]+earth.y[i][j]*light[1]+earth.z[i][j]*light[2])/ER));
+      traces.push({...earthTrace, name:"月球", x:scaled(earth.x), y:scaled(earth.y),
+        z:scaled(earth.z), surfacecolor:lunarShade,
+        colorscale:[[0,"#252e42"],[.49,"#515b6b"],[.56,"#a6acb5"],[1,"#f0efea"]]});
+      if (data.showEarth) {
+        traces.push({...earthTrace, x:earth.x.map(row=>row.map(x=>x+ex))});
+      }
+      const labels = data.showEarth ? ["月球","地球（弧段中点）"] : ["月球"];
+      traces.push({type:"scatter3d", mode:"text", text:labels, textposition:"top center",
+        textfont:{size:11,color:"#cfddf1"}, x:data.showEarth?[0,ex]:[0],
+        y:labels.map(()=>0),z:data.showEarth?[6400,10500]:[2100],hoverinfo:"skip",showlegend:false});
+    } else traces.push(earthTrace);
 
     const obs = data.observer.orbit;
     traces.push({
@@ -954,6 +979,7 @@
     // 相机略偏向太阳一侧（eye·sunDir≈0.25），亮面可见更多，同时保留清晰的晨昏线。
     const defaultEye = (() => {
       const base = { x: 1.58, y: 1.58, z: 0.9 };
+      if (data.frame === "MCEMR") return {x:0.45,y:-1.65,z:1.05};
       if (!sunDir) return base;
       const dist = Math.hypot(base.x, base.y, base.z);
       let hx = sunDir[1], hy = -sunDir[0], hz = 0;
@@ -980,7 +1006,7 @@
         aspectmode: "data",
         camera: { eye: defaultEye, projection: {type:"orthographic"} },
       },
-      uirevision: "orbit3d",
+      uirevision: "orbit3d-"+data.frame,
     };
     const config = { responsive:true, displaylogo:false, scrollZoom:true };
     Plotly.react(el,traces,layout,config).catch(()=>{
@@ -1148,6 +1174,10 @@
     };
     $("target-list").onkeydown = e => {
       if(e.key==="Enter"||e.key===" "){e.preventDefault();e.target.click();}
+    };
+    $("orbit-frame").onchange = () => {
+      state.last3DSignature = "";
+      render3DIfNeeded(state.job);
     };
     $("scene-button").onclick = () => setAxes(false);
     $("axes-button").onclick = () => {

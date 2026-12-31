@@ -1,4 +1,18 @@
-/* Orthographic overview of the same geocentric J2000 samples used in Plotly. */
+// Both renderers consume the same positions. Leave the job and its J2000 summary intact.
+function orbitSceneData(job, frame) {
+  if (frame !== "MCEMR") return {...job,frame};
+  const transform = item => {
+    if (!item.mcemr) return {...item,orbit:null};
+    const {orbit} = item.mcemr;
+    return {...item,...item.mcemr,initial_pos:[orbit.x[0],orbit.y[0],orbit.z[0]]};
+  };
+  const observer = transform(job.observer);
+  const targets = (job.targets || []).map(transform);
+  // Avoid compressing a purely lunar view just to fit a distant Earth.
+  const showEarth = [observer,...targets].some(t =>
+    t.orbit?.x.some(x => x < observer.earth_x * 0.5));
+  return {...job,frame,observer,targets,showEarth};
+}
 function makeOrbitView(canvas) {
   const c = canvas.getContext("2d");
   let data, selection, width, height, angle, elevation, zoom, offset, scheduled;
@@ -9,7 +23,7 @@ function makeOrbitView(canvas) {
   const norm = a => Math.hypot(...a);
   function reset() {
     anchor = null;
-    angle = 114; elevation = canvas.clientWidth < 500 ? 49 : 29;
+    angle = data?.frame==="MCEMR" ? 12 : 114; elevation = canvas.clientWidth < 500 ? 49 : 29;
     zoom = 1; offset = [0,0];
     request();
   }
@@ -47,11 +61,11 @@ function makeOrbitView(canvas) {
     for(const [x,y,s] of stars) dotAt(x,y,.35+.65*s,"rgba(195,224,255,"+(.17+.56*s)+")");
   }
   // Compute the terminator from the supplied Sun vector. Graticule is schematic.
-  function earth(x,y,r,sun,axes) {
+  function sphereBody(x,y,r,sun,axes,lunar) {
     if (x+r<0||x-r>width||y+r<0||y-r>height) return;
     const light=sun && norm(sun)>0 ? axes.map(a=>dot(a,sun)/norm(sun)) : [0,0,0];
     c.save();
-    c.shadowColor="#3d9eff";c.shadowBlur=16;
+    c.shadowColor=lunar?"#c8d0dc":"#3d9eff";c.shadowBlur=16;
     dotAt(x,y,r,"#214873");c.shadowBlur=0;
     const n=clamp(Math.round(4*r),48,420);
     const sphere=document.createElement("canvas");sphere.width=n;sphere.height=n;
@@ -65,12 +79,16 @@ function makeOrbitView(canvas) {
       pixels.data[k]=5+day*42+rim*105;
       pixels.data[k+1]=20+day*113*stripe+rim*147;
       pixels.data[k+2]=53+day*183*stripe+rim*185;
+      if(lunar){
+        const shade=64+day*172+rim*31;
+        pixels.data[k]=shade-6;pixels.data[k+1]=shade;pixels.data[k+2]=shade+9;
+      }
       pixels.data[k+3]=255;
     }
     buffer.putImageData(pixels,0,0);c.drawImage(sphere,x-r,y-r,2*r,2*r);
     c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle="#9edfff9c";c.lineWidth=1;c.stroke();
     c.clip();
-    if(r>8){
+    if(!lunar && r>8){
       for(let j=-3;j<=3;j++){
         c.beginPath();c.ellipse(x,y,Math.max(.1,r*Math.abs(Math.sin(.44*j))),r,-.18,0,2*Math.PI);
         c.strokeStyle="#c9eaff32";c.lineWidth=.6;c.stroke();
@@ -98,7 +116,16 @@ function makeOrbitView(canvas) {
       .map(t=>({source:t,selected:t.index===selection,other:t.index!==selection}))
       .sort((a,b)=>Number(b.other)-Number(a.other));
     tracks.push({source:data.observer,observer:true});
-    let minX=-6371,maxX=6371,minY=-6371,maxY=6371;
+    const lunar=data.frame==="MCEMR";
+    const bodies=[{x:0,r:lunar?1737.4:6371,lunar,sun:data.observer.sun_dir}];
+    if(data.showEarth)bodies.push({x:data.observer.earth_x,r:6371,sun:data.observer.earth_sun_dir});
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const body of bodies){
+      const [u,v,z]=axes.map(a=>a[0]*body.x);
+      body.depth=z;
+      minX=Math.min(minX,u-body.r);maxX=Math.max(maxX,u+body.r);
+      minY=Math.min(minY,v-body.r);maxY=Math.max(maxY,v+body.r);
+    }
     for (const t of tracks) {
       const {x,y,z}=t.source.orbit;
       t.points=x.map((_,i)=>{
@@ -113,7 +140,7 @@ function makeOrbitView(canvas) {
     const scale=anchor.ratio*zoom;
     const cx=width/2+offset[0]-dot(axes[0],anchor.center)*scale;
     const cy=height/2+7+offset[1]-dot(axes[1],anchor.center)*scale;
-    const R=Math.max(3,6371*scale);
+
     function project(p){return [cx+dot(axes[0],p)*scale,cy+dot(axes[1],p)*scale]}
     const unit=10**Math.floor(Math.log10(125/scale));
     const step=[5,2,1].find(n=>n*unit*scale<=125)*unit;
@@ -129,15 +156,23 @@ function makeOrbitView(canvas) {
       if(!t.other){c.shadowColor=t.color;c.shadowBlur=7;}
       line(t.path,t.color,t.size);c.shadowBlur=0;
     }
-    earth(cx,cy,R,data.observer.sun_dir,axes);
-    c.save();c.beginPath();c.arc(cx,cy,R,0,Math.PI*2);c.clip();
-    for(const t of tracks)line(t.path.map(p=>p[2]<0?null:p),t.color,t.size);
-    c.restore();
+    for(const body of bodies.sort((a,b)=>a.depth-b.depth)){
+      const [x,y]=project([body.x,0,0]), r=Math.max(body.lunar?4:3,body.r*scale);
+      Object.assign(body,{px:x,py:y,radius:r});
+      sphereBody(x,y,r,body.sun,axes,body.lunar);
+      c.save();c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.clip();
+      for(const t of tracks)line(t.path.map(p=>p[2]<body.depth?null:p),t.color,t.size);
+      c.restore();
+      if(lunar){
+        c.font="12px Microsoft YaHei";c.textAlign="center";c.fillStyle="#cfddf1";
+        c.fillText(body.lunar?"月球":"地球 · 中点",x,y+r+16);
+      }
+    }
     const labels=[];
     for(const t of tracks) {
       const first=t.path[0];if(!first)continue;
       const [x,y,z]=first;
-      if(z<0&&Math.hypot(x-cx,y-cy)<R)continue;
+      if(bodies.some(b=>z<b.depth && Math.hypot(x-b.px,y-b.py)<b.radius))continue;
       const r=t.other?3:4.6;
       dotAt(x,y,r+5,t.color+"30");dotAt(x,y,r+1.4,"#061429");dotAt(x,y,r,t.color);
       if(t.other)continue;
@@ -185,8 +220,9 @@ function makeOrbitView(canvas) {
   reset();
   return {reset,update(job,id){
     const key=job?.job_id||job?.id||job?.preview||null;
-    if(key!==revision){revision=key;reset()}
+    const changed=key!==revision || data?.frame!==job?.frame || data?.showEarth!==job?.showEarth;
+    revision=key;
     if(data?.targets?.length!==job?.targets?.length)anchor=null;
-    data=job;selection=id;request();
+    data=job;selection=id;if(changed)reset();else request();
   }};
 }

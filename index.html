@@ -1,13 +1,13 @@
 <!doctype html>
-<html data-browser="cf80db24d6d5" lang="zh-CN" data-theme="dark">
+<html data-browser="163879cff093" lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>多潜在目标观测分析 · 地月空间</title>
-  <link rel="stylesheet" href="webapp/static/workbench.css?v=833cb4e785d9">
+  <link rel="stylesheet" href="webapp/static/workbench.css?v=377507cf1329">
   <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-  <script defer src="webapp/static/orbit-view.js?v=3"></script>
-  <script defer src="webapp/static/workbench.js?v=f249cb443e14"></script>
+  <script defer src="webapp/static/orbit-view.js?v=9b8eeda64284"></script>
+  <script defer src="webapp/static/workbench.js?v=b85cd3b82ba2"></script>
 </head>
 <body>
 
@@ -131,7 +131,10 @@
   <div class="content">
     <section class="orbit-panel" id="orbit-panel">
       <div class="scene-head">
-        <div class="scene-title"><h2>三维轨道</h2><span>地心 J2000</span><span id="preview-label" class="hidden">24 h 模拟预览</span></div>
+        <div class="scene-title"><h2>三维轨道</h2><select id="orbit-frame" aria-label="轨道坐标系" title="切换轨道坐标系（仅改变三维显示）">
+          <option value="J2000">地心 J2000</option>
+          <option value="MCEMR">月心 MCEMR</option>
+        </select><span id="preview-label" class="hidden">24 h 模拟预览</span></div>
         <div class="scene-tools">
           <div class="switch"><button id="scene-button" aria-pressed="true">轨道</button><button id="axes-button" aria-pressed="false">坐标轴</button></div>
           <button class="icon-button" id="reset-view" aria-label="重置视角" title="重置视角"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
@@ -190,7 +193,7 @@
     <div class="modal-card">
       <div class="modal-head"><h3 id="help-title">输入文件与计算说明</h3><button id="help-close" aria-label="关闭说明" class="modal-close" type="button">×</button></div>
       <div class="modal-body">
-        <p>坐标系为地心 J2000，位置单位 km，速度单位 km/s。目标状态的参考历元与观测起始时间一致。</p><h4>1. 观测轨道 CSV</h4>
+        <p>坐标系为地心 J2000，位置单位 km，速度单位 km/s。目标状态的参考历元与观测起始时间一致。</p><p>三维轨道可切换到月心地月旋转系 MCEMR。月心为原点，−X 指向地球，−Z 沿月球轨道角动量方向，Y 轴按右手系确定。轨道逐时刻转换，地球标记及光照取弧段中点附近的采样时刻。切换不影响 J2000 输入、初始状态或光度计算。</p><h4>1. 观测轨道 CSV</h4>
         <p>第一行表头，至少包含 UTC 时间列和观测卫星状态：</p>
         <pre>utc, observer_x, observer_y, observer_z, observer_vx, observer_vy, observer_vz
 2029-05-14T00:00:00Z, ...

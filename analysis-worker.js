@@ -2,14 +2,14 @@
 // A fresh, in-memory filesystem per run. Never send user files to the network.
 const base = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
 const sources = [
-  "webapp/__init__.py", "webapp/engine.py", "webapp/browser.py", "webapp/backend_core.py",
+  "webapp/__init__.py", "webapp/engine.py", "webapp/mcemr.py", "webapp/browser.py", "webapp/backend_core.py",
   "custom_geometry_analysis.py", "orbit_propagation.py", "target_brightness.py",
   "code_py/photometry.py", "code_py/sensor_config.py", "code_py/observation_atlas_config.py",
   "code_py/observation_model.py", "code_py/orbit_fourier_validation.py", "code_py/zodiacal_background.py",
   "application/model.py"
 ];
 async function getFile(path) {
-  const r = await fetch(path);
+  const r = await fetch(path + self.location.search);
   if (!r.ok) throw new Error(path + " 加载失败 (" + r.status + ")");
   return new Uint8Array(await r.arrayBuffer());
 }

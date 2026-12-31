@@ -164,3 +164,12 @@ dialog::backdrop{background:#09172f83;backdrop-filter:blur(3px)}
 @media(max-width:370px){:root{--pad:11px}.scene-title #preview-label{font-size:10px;padding:2px}.scene-title{gap:3px}.metric-value{font-size:12px}.top-actions .btn{padding:6px}.upload-label{font-size:12px}.upload-label span{font-size:10px}}
 .runtime-note{font-size:12px;line-height:1.7;color:var(--muted);margin:10px 0}
 .runtime-note a{color:var(--accent);text-underline-offset:3px}
+
+.orbit-panel{container-type:inline-size}
+#orbit-frame{pointer-events:auto;cursor:pointer;background:#172943;color:#d8ebff;border:1px solid #455d7d;border-radius:8px;padding:0 7px;width:auto;height:32px;font:500 12px system-ui,"Microsoft YaHei",sans-serif;color-scheme:dark}
+#orbit-frame:hover,#orbit-frame:focus-visible{border-color:#75bfff}
+#orbit-frame:disabled{cursor:wait;opacity:.7}
+.scene-title,.scene-tools{white-space:nowrap}
+@container (max-width:570px){.scene-title #preview-label{display:none}.scene-head{left:10px;right:10px}.scene-title{gap:6px}}
+@container (max-width:410px){.scene-title h2{display:none}.scene-tools{gap:3px}.scene-tools .icon-button{width:27px}.switch button{padding:4px 6px}#orbit-frame{padding:0 3px}}
+@container (max-width:300px){.scene-tools #reset-view{display:none}.scene-head{gap:3px;left:6px;right:6px}}

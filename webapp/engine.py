@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 # 复用现有分析模块
+from webapp.mcemr import MoonFrame
 from webapp import backend_core as bc  # type: ignore  # noqa: E402
 import custom_geometry_analysis as cga  # noqa: E402
 import orbit_propagation as op  # noqa: E402
@@ -217,6 +218,17 @@ def _run_job(job_id: str, job_dir: Path, observer_path: Path, target_path: Path,
             _sun_norm = float(np.linalg.norm(_sun_mid))
             if np.isfinite(_sun_norm) and _sun_norm > 0:
                 observer_payload["sun_dir"] = [float(v) for v in (_sun_mid / _sun_norm)]
+            target_idx = _downsample_indices(len(local_t), 900)
+            frame = None
+            try:
+                candidate = MoonFrame(local_t, moon_pos, obs_idx, target_idx)
+                observer_payload["mcemr"] = dict(
+                    orbit=candidate.orbit(obs["observer_pos"], obs_idx),
+                    **candidate.reference(sun_pos))
+                frame = candidate
+            except ValueError as exc:
+                # Degenerate supplied lunar positions must not block J2000 analysis.
+                observer_payload["frame_error"] = str(exc)
             _set_job(job_id, observer=observer_payload,
                      ephemeris=dict(source=eph.source, sun_source=sun_source,
                                     moon_source=moon_source,
@@ -335,7 +347,6 @@ def _run_job(job_id: str, job_dir: Path, observer_path: Path, target_path: Path,
                             show_legend=False,
                             dark_theme=(str(params.get("theme", "light")).lower() == "dark"),
                         )
-                    target_idx = _downsample_indices(len(local_t), 900)
                     orbit_xyz = dict(
                         x=_round_list(prop["target_pos"][target_idx, 0], 1),
                         y=_round_list(prop["target_pos"][target_idx, 1], 1),
@@ -344,6 +355,8 @@ def _run_job(job_id: str, job_dir: Path, observer_path: Path, target_path: Path,
                     )
                     cand = _candidate_payload(ti, target_info, scan_df, prop["nfev"],
                                               fig_name, orbit_xyz)
+                    if frame is not None:
+                        cand["mcemr"] = dict(orbit=frame.orbit(prop["target_pos"], target_idx))
                     cand["figure_url"] = f"/api/jobs/{job_id}/figures/{fig_name}"
                     if not draw_png:
                         cand["figure_url"] = None
